@@ -28,16 +28,40 @@ flowchart TD
 - FastAPI service and browser interface.
 - Optional gamma and CLAHE enhancement for dark screens.
 
-## Baseline evaluation
-The repository README's baseline reports list the following test-set metrics:
+## Test-set results
 
-| Model | Precision | Recall | mAP@50 | mAP@50–95 |
-|---|---:|---:|---:|---:|
-| Phone detector | 0.709 | 0.650 | 0.557 | 0.326 |
-| Screen segmentation | 0.757 | 0.867 | 0.812 | 0.556 |
-| Defect segmentation | 0.857 | 0.790 | 0.801 | 0.506 |
+The following values are taken from the committed evaluation JSON reports and use the **held-out test split**. They are not validation-set scores.
 
-These are reported baseline evaluation values, not guarantees for new images. The stain class and phone localization require further validation.
+| Pipeline stage | Precision | Recall | mAP@50 | mAP@50–95 | Inference / image |
+|---|---:|---:|---:|---:|---:|
+| Phone detection | 70.9% | 65.0% | 55.7% | 32.6% | 80.2 ms |
+| Screen segmentation | 75.7% | 86.7% | 81.2% | 55.6% | 182.7 ms |
+| Defect segmentation | **85.7%** | **79.0%** | **80.1%** | 50.6% | **141.0 ms** |
+
+**Measurement context:** Windows 10, Python 3.11.15, PyTorch 2.13.0 CPU build, Ultralytics 8.4.127, CUDA unavailable. The inference figures are per-model test inference timings reported by Ultralytics; they are **not end-to-end pipeline latency** and will vary with hardware and input conditions.
+
+Evaluation artifacts:
+- [Phone detector test metrics](reports/phone_baseline_report.json)
+- [Screen segmentation metrics](reports/screen_detection_metrics.json)
+- [Defect segmentation metrics](reports/defect_segmentation_metrics.json)
+- [Pipeline smoke-test summary](reports/pipeline_summary.json)
+
+### Per-class defect results
+
+| Defect class | Precision | Recall | mAP@50 |
+|---|---:|---:|---:|
+| Scratch | 95.4% | 84.4% | 89.7% |
+| Oil | 96.0% | 100.0% | 97.2% |
+| Stain | 65.7% | 52.6% | 53.4% |
+
+The stain class is the main weakness in the current defect test results. Phone localization also needs improvement before production use.
+
+### Reproducibility and demo assets
+
+Model checkpoints and source datasets are not distributed in this repository. The committed JSON reports preserve evaluation metrics and environment metadata, but **they are not sufficient to reproduce inference**. Obtain the corresponding licensed datasets and trained checkpoints separately, place the weights at the paths specified in `configs/pipeline.yaml`, and update that configuration if needed.
+
+No before/after image gallery is currently included in the tracked repository. Add only sample images that are cleared for public redistribution, with the original input, predicted overlay and a short caption for each case. Do not use private customer/device images or fabricate example outputs.
+
 
 ## Repository layout
 - `src/phone` — phone detection and evaluation.
