@@ -1,39 +1,35 @@
 # Smartphone Screen Inspection AI
 
-An end-to-end computer-vision pipeline for inspecting smartphone images. It detects and crops the phone, localizes and rectifies the screen, segments visible defects, and produces a decision with supporting technical measurements.
+![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python) ![Computer Vision](https://img.shields.io/badge/Domain-Computer%20Vision-success) ![API](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi)
 
-## Pipeline
+An experimental computer-vision pipeline for inspecting smartphone images. It detects and crops a phone, localizes and rectifies the screen, segments visible defects, then produces a decision with supporting measurements.
 
-```text
-Input image
-   |
-Image quality assessment
-   |
-Phone detection and crop
-   |
-Screen localization and perspective normalization
-   |
-Defect segmentation (scratch / oil / stain)
-   |
-Mask analysis (confidence, area, components, zones)
-   |
-Decision engine and inspection report
+## Pipeline architecture
+
+```mermaid
+flowchart TD
+ A[Input image] --> B[Image quality assessment]
+ B --> C[Phone detection and crop]
+ C --> D[Screen localization]
+ D --> E[Perspective normalization]
+ E --> F[Defect segmentation]
+ F --> G[Mask and zone analysis]
+ G --> H[Decision engine]
+ H --> I[Inspection report and API response]
 ```
 
 ## Capabilities
-
-- Phone detection and padded cropping.
-- Screen segmentation and perspective normalization.
-- Scratch, oil, and stain segmentation.
+- Phone detection and padded crop.
+- Screen localization and perspective normalization.
+- Scratch, oil and stain segmentation.
 - Confidence filtering and image-quality checks.
-- Defect area, connected components, centroids, and screen zones.
+- Defect area, connected components, centroids and screen zones.
 - Plain-language inspection decisions with technical details.
-- FastAPI deployment with a browser interface.
+- FastAPI service and browser interface.
 - Optional gamma and CLAHE enhancement for dark screens.
 
-## Baseline test results
-
-The following values are copied from the committed baseline evaluation reports. They are **test-set metrics**, not training scores.
+## Baseline evaluation
+The repository README's baseline reports list the following test-set metrics:
 
 | Model | Precision | Recall | mAP@50 | mAP@50–95 |
 |---|---:|---:|---:|---:|
@@ -41,88 +37,90 @@ The following values are copied from the committed baseline evaluation reports. 
 | Screen segmentation | 0.757 | 0.867 | 0.812 | 0.556 |
 | Defect segmentation | 0.857 | 0.790 | 0.801 | 0.506 |
 
-### Interpretation and current limitations
+These are reported baseline evaluation values, not guarantees for new images. The stain class and phone localization require further validation.
 
-- The phone detector's test mAP@50 of **0.557** indicates that phone localization needs further improvement before relying on it in production.
-- Defect segmentation is stronger overall, but the baseline stain class is a known weakness: test recall is approximately **0.526** and mAP@50 approximately **0.534**.
-- Baseline training and evaluation reports record a CPU-only environment. Performance will vary with hardware, image size, and input quality.
-- A separate real-world defect fine-tuning workflow is provided in `src/defect/finetune_defect.py`. Its checkpoint and metrics must be generated locally; no unverified improvement is claimed here.
+## Repository layout
+- `src/phone` — phone detection and evaluation.
+- `src/screen` — screen localization, normalization and training.
+- `src/defect` — defect data preparation, training and fine-tuning.
+- `src/pipeline` — end-to-end inference and decision logic.
+- `src/evaluation` — evaluation summaries.
+- `src/api` — FastAPI service and browser interface.
+- `configs` — model paths and thresholds.
+- `reports` — compact evaluation reports.
 
-## Project structure
-
-- `src/phone` — phone detection, training, and evaluation
-- `src/screen` — screen labeling, localization, normalization, and training
-- `src/defect` — defect inspection, dataset preparation, labeling, training, and real-world fine-tuning
-- `src/pipeline` — mask analysis, decision logic, and end-to-end inference
-- `src/evaluation` — evaluation summary tools
-- `src/api` — FastAPI application and browser interface
-- `configs` — model paths, dataset definitions, and decision thresholds
-- `reports` — compact evaluation summaries and metrics
-
-## Requirements
-
+## Requirements and installation
 Use Python 3.11 or newer.
 
-Install the base dependencies:
-
 ```bash
+git clone https://github.com/M-Abdullah-Shahzad/Smartphone-Screen-Inspection-AI.git
+cd Smartphone-Screen-Inspection-AI
 python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
-source .venv/bin/activate
-pip install -r requirements.txt
 ```
 
-For the API, install its additional dependencies:
+Activate:
+
+```powershell
+# Windows
+.\.venv\Scripts\Activate.ps1
+```
 
 ```bash
+# macOS/Linux
+source .venv/bin/activate
+```
+
+Install core and API dependencies:
+
+```bash
+pip install -r requirements.txt
 pip install -r requirements_api.txt
 ```
 
 ## Model weights and data
+Model checkpoints are not committed. Place weights at the paths configured in `configs/pipeline.yaml`, or update the configuration to match your local files. Obtain datasets and weights separately and check their licenses.
 
-Model paths are configured in `configs/pipeline.yaml`. The configured phone, screen, and defect checkpoints are intentionally not committed. Place the corresponding weights in the configured local paths or update the YAML file to point to your own checkpoints.
+## Run inference
 
-Raw datasets, processed images, training runs, model weights, and large generated visual review images are not included. Obtain datasets and checkpoints separately and keep local copies outside version control.
-
-## Run the pipeline
-
-Process one image:
+Single image:
 
 ```bash
 python src/pipeline/run_pipeline.py --input path/to/photo.jpg --output-dir runs/pipeline
 ```
 
-Process a folder:
+Folder:
 
 ```bash
 python src/pipeline/run_pipeline.py --input-dir path/to/images --output-dir runs/pipeline
 ```
 
-Add `--save-annotated` to save defect overlays. Each result includes a user-facing decision and a technical section for evaluation.
+Add `--save-annotated` to save defect overlays.
 
-## Run the API
+## Run API
 
 ```bash
 uvicorn src.api.main:app --host 0.0.0.0 --port 8000
 ```
 
-Open `http://localhost:8000`.
+Open `http://localhost:8000`. The documented endpoints include `GET /health`, `POST /predict` and `GET /`.
 
-- `GET /health` — service status
-- `POST /predict` — inspect an image
-- `GET /` — browser interface
+## Test cases and validation
+Use the repository's evaluation scripts and reports for quantitative model assessment. Suggested end-to-end checks:
 
-Use `POST /predict?format=json` for a developer-facing JSON response.
+| Test | Expected result |
+|---|---|
+| Valid phone image | Pipeline returns a structured inspection result |
+| No phone present | Detection/validation reports no valid phone |
+| Dark or low-quality image | Quality check or enhancement path is exercised |
+| Defect-free screen | No defect region is reported above configured thresholds |
+| Defect image | Segmentation masks and measurements are returned |
+| Missing checkpoint | Clear model/configuration error |
+| API health | `GET /health` returns service status |
 
-## Data and reproducibility policy
+These are test scenarios, not claims that they were executed in this update.
 
-- Raw datasets are never modified by the pipeline.
-- Training, evaluation, preprocessing, and inference are kept separate.
-- Generated run outputs and visual review artifacts belong in local `runs/` and `reports/visualizations/` folders, not in Git.
-- Keep the compact metrics reports, but do not commit raw images, large generated plots, model checkpoints, or machine-specific absolute paths.
+## Limitations
+This is an experimental inspection system, not a certified quality-control instrument. Results depend on model weights, image conditions, dataset coverage and thresholds. Validate on representative real-world devices before operational use.
 
-## License and usage
-
-Check dataset and pretrained-weight licenses before redistribution or commercial use. This repository is an experimental inspection system and should not be treated as a certified quality-control instrument without further validation.
+## License
+Check repository and dataset/pretrained-weight licensing before redistribution or commercial use.
